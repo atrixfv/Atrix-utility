@@ -1,0 +1,118 @@
+<#
+.SYNOPSIS
+    ATRIX TWEAKING UTILITY – PC PERFORMANCE PANEL
+    Interactive, read-only system-info menu written in pure PowerShell.
+    No system changes are made; all commands are safe and informational.
+#>
+
+#region Helper functions
+function Show-BrandedHeader {
+    Clear-Host
+    Write-Host "╔══════════════════════════════════════════════════════════════╗" -ForegroundColor Cyan
+    Write-Host "║       ATRIX TWEAKING UTILITY – PC PERFORMANCE PANEL        ║" -ForegroundColor Cyan
+    Write-Host "╚══════════════════════════════════════════════════════════════╝" -ForegroundColor Cyan
+    Write-Host ""
+}
+
+function Pause-Return {
+    Write-Host "`nPress any key to return to the main menu..."
+    $null = $Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
+}
+
+function Get-GPUInfo {
+    Show-BrandedHeader
+    Write-Host "GPU INFORMATION" -ForegroundColor Yellow
+    Write-Host ("=" * 60) -ForegroundColor Gray
+    $gpu = Get-CimInstance Win32_VideoController | Select-Object Name, AdapterRAM, VideoProcessor, DriverVersion
+    $gpu | Format-Table -AutoSize | Out-String | Write-Host
+}
+
+function Get-CPUInfo {
+    Show-BrandedHeader
+    Write-Host "CPU INFORMATION" -ForegroundColor Yellow
+    Write-Host ("=" * 60) -ForegroundColor Gray
+    $cpu = Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed
+    $cpu | Format-Table -AutoSize | Out-String | Write-Host
+}
+
+function Start-FpsSimulation {
+    Show-BrandedHeader
+    Write-Host "FPS SIMULATION TEST (Press Ctrl+C to stop)" -ForegroundColor Yellow
+    Write-Host ("=" * 60) -ForegroundColor Gray
+    try {
+        1..9999 | ForEach-Object {
+            $fps = Get-Random -Minimum 30 -Maximum 144
+            Write-Host "Frame: $_  |  FPS: $fps" -ForegroundColor Green
+            Start-Sleep -Milliseconds 50
+        }
+    } catch [System.Management.Automation.Host.HostException] {
+        # Ctrl+C caught
+    }
+    Write-Host "`nSimulation stopped." -ForegroundColor Cyan
+}
+
+function Start-PingTest {
+    Show-BrandedHeader
+    Write-Host "PING / DELAY TEST" -ForegroundColor Yellow
+    Write-Host ("=" * 60) -ForegroundColor Gray
+    $target = Read-Host "Enter host to ping (default google.com)"
+    if ([string]::IsNullOrWhiteSpace($target)) { $target = "google.com" }
+    Write-Host "`nPinging $target ...`n" -ForegroundColor Gray
+    Test-Connection -TargetName $target -Count 4 -ErrorAction SilentlyContinue | Format-Table -AutoSize | Out-String | Write-Host
+}
+
+function Get-ProcessesOverview {
+    Show-BrandedHeader
+    Write-Host "RUNNING PROCESSES OVERVIEW (Top 25 by CPU)" -ForegroundColor Yellow
+    Write-Host ("=" * 60) -ForegroundColor Gray
+    Get-Process | Sort-Object CPU -Descending | Select-Object -First 25 Name, Id, CPU, WorkingSet | Format-Table -AutoSize | Out-String | Write-Host
+}
+
+function Get-HardwareSummary {
+    Show-BrandedHeader
+    Write-Host "SYSTEM HARDWARE SUMMARY" -ForegroundColor Yellow
+    Write-Host ("=" * 60) -ForegroundColor Gray
+    $cs = Get-CimInstance Win32_ComputerSystem
+    $os = Get-CimInstance Win32_OperatingSystem
+    $memGB = [math]::Round($cs.TotalPhysicalMemory / 1GB, 2)
+    Write-Host "Manufacturer : $($cs.Manufacturer)" -ForegroundColor White
+    Write-Host "Model        : $($cs.Model)" -ForegroundColor White
+    Write-Host "CPU          : $(($cs.Name).Split('.')[0])" -ForegroundColor White
+    Write-Host "Total RAM    : $memGB GB" -ForegroundColor White
+    Write-Host "OS           : $($os.Caption) $($os.Version)" -ForegroundColor White
+    Write-Host "Architecture : $($os.OSArchitecture)" -ForegroundColor White
+}
+
+function Show-MainMenu {
+    Show-BrandedHeader
+    Write-Host "Select an option:" -ForegroundColor Cyan
+    Write-Host "  1. GPU Information"
+    Write-Host "  2. CPU Information"
+    Write-Host "  3. FPS Simulation Test"
+    Write-Host "  4. Ping / Delay Test"
+    Write-Host "  5. Running Processes Overview"
+    Write-Host "  6. System Hardware Summary"
+    Write-Host "  0. Exit"
+    Write-Host ""
+}
+
+function Invoke-MainLoop {
+    while ($true) {
+        Show-MainMenu
+        $choice = Read-Host "Enter choice"
+        switch ($choice.Trim()) {
+            "1" { Get-GPUInfo; Pause-Return }
+            "2" { Get-CPUInfo; Pause-Return }
+            "3" { Start-FpsSimulation; Pause-Return }
+            "4" { Start-PingTest; Pause-Return }
+            "5" { Get-ProcessesOverview; Pause-Return }
+            "6" { Get-HardwareSummary; Pause-Return }
+            "0" { Write-Host "`nExiting ATRIX TWEAKING UTILITY. Goodbye!" -ForegroundColor Green; exit }
+            default { Write-Host "`nInvalid selection, please try again." -ForegroundColor Red; Start-Sleep -Seconds 1 }
+        }
+    }
+}
+#endregion
+
+# Entry point
+Invoke-MainLoop
